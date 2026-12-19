@@ -159,11 +159,11 @@ importers:
         specifier: 4.0.0
         version: 4.0.0
 
-  examples/with-nextjs:
+  scripts/examples/with-nextjs:
     dependencies:
       '@excalidraw/excalidraw':
         specifier: workspace:*
-        version: link:../../packages/excalidraw
+        version: link:../../../packages/excalidraw
       next:
         specifier: '14.1'
         version: 14.1.4(@babel/core@7.26.9(supports-color@9.4.0))(babel-plugin-macros@3.1.0)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)(sass@1.85.1)
@@ -190,11 +190,11 @@ importers:
         specifier: ^5
         version: 5.9.3
 
-  examples/with-script-in-browser:
+  scripts/examples/with-script-in-browser:
     dependencies:
       '@excalidraw/excalidraw':
         specifier: workspace:*
-        version: link:../../packages/excalidraw
+        version: link:../../../packages/excalidraw
       browser-fs-access:
         specifier: 0.38.0
         version: 0.38.0

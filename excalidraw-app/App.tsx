@@ -107,6 +107,7 @@ import {
   exportToExcalidrawPlus,
 } from "./components/ExportToExcalidrawPlus";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
+import { FilesDialog } from "./components/FilesDialog";
 
 import {
   exportToBackend,
@@ -121,6 +122,13 @@ import {
   importFromLocalStorage,
   importUsernameFromLocalStorage,
 } from "./data/localStorage";
+import {
+  createFileFromScene,
+  getActiveFileId,
+  getSyncedActiveFileId,
+  initFileSystem,
+  loadFile,
+} from "./data/fileSystem";
 
 import { loadFilesFromFirebase } from "./data/firebase";
 import {
@@ -151,6 +159,7 @@ import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanne
 import { AppSidebar } from "./components/AppSidebar";
 
 import type { CollabAPI } from "./collab/Collab";
+import type { ExcalidrawFile } from "./data/fileSystem";
 
 polyfill();
 
@@ -233,19 +242,42 @@ const initializeScene = async (opts: {
 
   const localDataState = importFromLocalStorage();
 
-  let scene: Omit<
-    RestoredDataState,
-    // we're not storing files in the scene database/localStorage, and instead
-    // fetch them async from a different store
-    "files"
-  > & {
+  let activeFile: ExcalidrawFile | null = null;
+  try {
+    const { activeId } = await initFileSystem({
+      elements: localDataState?.elements ?? [],
+      appState: localDataState?.appState ?? null,
+    });
+    activeFile = activeId ? await loadFile(activeId) : null;
+  } catch (error: any) {
+    // File storage can be unavailable (e.g. private browsing). Keep the
+    // editor usable with the last scene from localStorage.
+    console.error(error);
+  }
+
+  let scene: Omit<RestoredDataState, "files"> & {
+    files?: BinaryFiles;
     scrollToContent?: boolean;
   } = {
-    elements: restoreElements(localDataState?.elements, null, {
-      repairBindings: true,
-      deleteInvisibleElements: true,
-    }),
-    appState: restoreAppState(localDataState?.appState, null),
+    elements: restoreElements(
+      activeFile?.elements ?? localDataState?.elements,
+      null,
+      {
+        repairBindings: true,
+        deleteInvisibleElements: true,
+      },
+    ),
+    appState: restoreAppState(
+      activeFile
+        ? {
+            ...activeFile.appState,
+            name: activeFile.name,
+            theme: localDataState?.appState?.theme ?? activeFile.appState.theme,
+          }
+        : localDataState?.appState,
+      localDataState?.appState,
+    ),
+    files: activeFile?.files ?? {},
   };
 
   let roomLinkData = getCollaborationLinkData(window.location.href);
@@ -280,6 +312,11 @@ const initializeScene = async (opts: {
             localDataState?.appState,
           ),
         };
+        await createFileFromScene({
+          name: scene.appState?.name || "Shared link",
+          elements: scene.elements,
+          appState: scene.appState,
+        });
       }
       scene.scrollToContent = true;
       if (!roomLinkData) {
@@ -313,6 +350,12 @@ const initializeScene = async (opts: {
         !scene.elements.length ||
         (await openConfirmModal(shareableLinkConfirmDialog))
       ) {
+        await createFileFromScene({
+          name: data.appState?.name || "Imported file",
+          elements: data.elements ?? [],
+          appState: data.appState ?? null,
+          files: data.files,
+        });
         return { scene: data, isExternalScene };
       }
     } catch (error: any) {
@@ -533,9 +576,11 @@ const ExcalidrawWrapper = () => {
             ]);
           });
         } else if (isInitialLoad) {
-          if (fileIds.length) {
+          const storedFiles = data.scene.files ?? {};
+          const missingFileIds = fileIds.filter((id) => !storedFiles[id]);
+          if (missingFileIds.length) {
             LocalData.fileStorage
-              .getFiles(fileIds)
+              .getFiles(missingFileIds)
               .then(async ({ loadedFiles, erroredFiles }) => {
                 if (loadedFiles.length) {
                   excalidrawAPI.addFiles(loadedFiles);
@@ -601,7 +646,8 @@ const ExcalidrawWrapper = () => {
       }
       if (
         !document.hidden &&
-        ((collabAPI && !collabAPI.isCollaborating()) || isCollabDisabled)
+        ((collabAPI && !collabAPI.isCollaborating()) || isCollabDisabled) &&
+        getActiveFileId() === getSyncedActiveFileId()
       ) {
         // don't sync if local state is newer or identical to browser state
         if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE)) {
@@ -1124,6 +1170,13 @@ const ExcalidrawWrapper = () => {
         />
 
         <AppSidebar />
+
+        {excalidrawAPI && (
+          <FilesDialog
+            excalidrawAPI={excalidrawAPI}
+            isCollaborating={isCollaborating}
+          />
+        )}
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>

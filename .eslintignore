@@ -6,7 +6,7 @@ firebase/
 dist/
 public/workbox
 packages/excalidraw/types
-examples/**/public
+scripts/examples/**/public
 dev-dist
 coverage
 worktree-*/

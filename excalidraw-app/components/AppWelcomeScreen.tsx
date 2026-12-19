@@ -1,16 +1,23 @@
-import { loginIcon } from "@excalidraw/excalidraw/components/icons";
+import {
+  loginIcon,
+  file as fileIcon,
+} from "@excalidraw/excalidraw/components/icons";
 import { POINTER_EVENTS } from "@excalidraw/common";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { WelcomeScreen } from "@excalidraw/excalidraw/index";
 import React from "react";
 
+import { useSetAtom } from "../app-jotai";
 import { isExcalidrawPlusSignedUser } from "../app_constants";
+
+import { fileManagerDialogStateAtom } from "./FilesDialog";
 
 export const AppWelcomeScreen: React.FC<{
   onCollabDialogOpen: () => any;
   isCollabEnabled: boolean;
 }> = React.memo((props) => {
   const { t } = useI18n();
+  const setFileManagerOpen = useSetAtom(fileManagerDialogStateAtom);
   let headingContent;
 
   if (isExcalidrawPlusSignedUser) {
@@ -57,6 +64,14 @@ export const AppWelcomeScreen: React.FC<{
           {headingContent}
         </WelcomeScreen.Center.Heading>
         <WelcomeScreen.Center.Menu>
+          <WelcomeScreen.Center.MenuItem
+            icon={fileIcon}
+            shortcut={null}
+            onSelect={() => setFileManagerOpen(true)}
+            data-testid="welcome-files-button"
+          >
+            Files
+          </WelcomeScreen.Center.MenuItem>
           <WelcomeScreen.Center.MenuItemLoadScene />
           <WelcomeScreen.Center.MenuItemHelp />
           {props.isCollabEnabled && (

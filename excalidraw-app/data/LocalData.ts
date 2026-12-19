@@ -42,6 +42,7 @@ import { appJotaiStore, atom } from "../app-jotai";
 import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
 import { FileManager } from "./FileManager";
+import { saveActiveFile } from "./fileSystem";
 import { FileStatusStore } from "./fileStatusStore";
 import { Locker } from "./Locker";
 import { updateBrowserStateVersion } from "./tabSync";
@@ -131,6 +132,12 @@ export class LocalData {
     ) => {
       saveDataStateToLocalStorage(elements, appState);
 
+      try {
+        await saveActiveFile(elements, appState, files);
+      } catch (error: any) {
+        console.error(error);
+      }
+
       await this.fileStorage.saveFiles({
         elements,
         files,
@@ -154,7 +161,7 @@ export class LocalData {
   };
 
   static flushSave = () => {
-    this._save.flush();
+    return this._save.flush();
   };
 
   private static locker = new Locker<SavingLockTypes>();

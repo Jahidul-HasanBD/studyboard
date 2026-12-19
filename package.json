@@ -79,7 +79,7 @@
     "build:preview": "pnpm --dir excalidraw-app build:preview",
     "start": "pnpm --dir excalidraw-app start",
     "start:production": "pnpm --dir excalidraw-app start:production",
-    "start:example": "pnpm build:packages && pnpm --dir examples/with-script-in-browser start",
+    "start:example": "pnpm build:packages && pnpm --dir scripts/examples/with-script-in-browser start",
     "test:all": "pnpm test:typecheck && pnpm test:code && pnpm test:other && pnpm test:app --watch=false",
     "test:app": "vitest",
     "test:code": "eslint --max-warnings=0 --ext .js,.ts,.tsx .",
@@ -102,6 +102,6 @@
     "release:test": "node scripts/release.js --tag=test",
     "release:next": "node scripts/release.js --tag=next",
     "release:latest": "node scripts/release.js --tag=latest",
-    "rm:build": "rimraf --glob excalidraw-app/build excalidraw-app/dist excalidraw-app/dev-dist packages/*/dist packages/*/build examples/*/build examples/*/dist"
+    "rm:build": "rimraf --glob excalidraw-app/build excalidraw-app/dist excalidraw-app/dev-dist packages/*/dist packages/*/build scripts/examples/*/build scripts/examples/*/dist"
   }
 }
