@@ -196,6 +196,35 @@
       }
     }
 
+    &__pdfLink {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 1.75rem;
+      padding: 0 0.5rem;
+      border-radius: var(--border-radius-sm);
+      color: var(--color-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+
+      svg {
+        width: 0.875rem;
+        height: 0.875rem;
+      }
+
+      &:hover:not([aria-disabled="true"]) {
+        background: var(--color-surface-primary-container);
+      }
+
+      &[aria-disabled="true"] {
+        cursor: default;
+        opacity: 0.4;
+      }
+    }
+
     &__confirmText {
       font-size: 0.75rem;
       color: var(--color-gray-40);

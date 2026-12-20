@@ -108,6 +108,7 @@ import {
 } from "./components/ExportToExcalidrawPlus";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
 import { FilesDialog } from "./components/FilesDialog";
+import { PageBar } from "./components/PageBar";
 
 import {
   exportToBackend,
@@ -129,6 +130,7 @@ import {
   initFileSystem,
   loadFile,
 } from "./data/fileSystem";
+import { ensurePageFrames } from "./data/pages";
 
 import { loadFilesFromFirebase } from "./data/firebase";
 import {
@@ -249,6 +251,13 @@ const initializeScene = async (opts: {
       appState: localDataState?.appState ?? null,
     });
     activeFile = activeId ? await loadFile(activeId) : null;
+    if (activeFile) {
+      // Files saved before A4 pages existed get their pages here.
+      activeFile = {
+        ...activeFile,
+        elements: ensurePageFrames(activeFile.elements),
+      };
+    }
   } catch (error: any) {
     // File storage can be unavailable (e.g. private browsing). Keep the
     // editor usable with the last scene from localStorage.
@@ -1173,6 +1182,13 @@ const ExcalidrawWrapper = () => {
 
         {excalidrawAPI && (
           <FilesDialog
+            excalidrawAPI={excalidrawAPI}
+            isCollaborating={isCollaborating}
+          />
+        )}
+
+        {excalidrawAPI && (
+          <PageBar
             excalidrawAPI={excalidrawAPI}
             isCollaborating={isCollaborating}
           />

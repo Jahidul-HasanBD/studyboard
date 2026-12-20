@@ -4,6 +4,7 @@ import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
 import {
   PlusIcon,
   TrashIcon,
+  downloadIcon,
   duplicateSelectionIcon,
   file as fileIcon,
   pencilIcon,
@@ -30,6 +31,8 @@ import {
   saveFileScene,
   setActiveFileId,
 } from "../data/fileSystem";
+import { ensurePageFrames, focusPageFrame, getPageFrames } from "../data/pages";
+import { exportSceneToPdfAndDownload, getPdfFileName } from "../data/pdfExport";
 
 import "./FilesDialog.scss";
 
@@ -102,7 +105,7 @@ export const FilesDialog = ({
 
   const applyFileToScene = (file: ExcalidrawFile) => {
     const currentAppState = excalidrawAPI.getAppState();
-    const elements = restoreElements(file.elements, null, {
+    const elements = restoreElements(ensurePageFrames(file.elements), null, {
       repairBindings: true,
       deleteInvisibleElements: true,
     });
@@ -135,6 +138,14 @@ export const FilesDialog = ({
       captureUpdate: CaptureUpdateAction.NEVER,
     });
     excalidrawAPI.history.clear();
+
+    // Start the file at its first A4 page, like opening a document.
+    const firstPage = getPageFrames(elements)[0];
+    if (firstPage) {
+      window.setTimeout(() => {
+        focusPageFrame(excalidrawAPI, firstPage, { animate: false });
+      }, 0);
+    }
   };
 
   const openFile = async (fileId: string) => {
@@ -246,6 +257,42 @@ export const FilesDialog = ({
     } catch (error: any) {
       console.error(error);
       setError(error?.message || "Could not duplicate the file.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownloadPdf = async (file: ExcalidrawFileMeta) => {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (file.id === getActiveFileId()) {
+        await exportSceneToPdfAndDownload({
+          name: file.name,
+          elements: excalidrawAPI.getSceneElements(),
+          appState: excalidrawAPI.getAppState(),
+          files: excalidrawAPI.getFiles(),
+        });
+      } else {
+        const stored = await loadFile(file.id);
+        if (!stored) {
+          setError("This file no longer exists.");
+          await refresh();
+          return;
+        }
+        await exportSceneToPdfAndDownload({
+          name: stored.name,
+          elements: stored.elements,
+          appState: stored.appState,
+          files: stored.files,
+        });
+      }
+    } catch (error: any) {
+      console.error(error);
+      setError(error?.message || "Could not create the PDF.");
     } finally {
       setBusy(false);
     }
@@ -372,6 +419,11 @@ export const FilesDialog = ({
                       </button>
                     )}
                     <span className="FilesDialog__date">
+                      {typeof file.pageCount === "number"
+                        ? `${file.pageCount} ${
+                            file.pageCount === 1 ? "page" : "pages"
+                          } · `
+                        : ""}
                       Updated {new Date(file.updatedAt).toLocaleString()}
                     </span>
                   </div>
@@ -400,6 +452,25 @@ export const FilesDialog = ({
                       </>
                     ) : (
                       <>
+                        <a
+                          className="FilesDialog__pdfLink"
+                          href="#download-pdf"
+                          role="button"
+                          download={getPdfFileName(file.name)}
+                          title={`Download ${file.name} as PDF`}
+                          aria-label={`Download ${file.name} as PDF`}
+                          aria-disabled={busy}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            if (busy) {
+                              return;
+                            }
+                            void handleDownloadPdf(file);
+                          }}
+                        >
+                          {downloadIcon}
+                          <span>PDF</span>
+                        </a>
                         <button
                           type="button"
                           className="FilesDialog__iconButton"

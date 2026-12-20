@@ -12,6 +12,8 @@ import { nanoid } from "nanoid";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
 
+import { ensurePageFrames, getPageFrames } from "./pages";
+
 const SESSION_ACTIVE_FILE_KEY = "excalidraw-active-file-id";
 const LOCAL_ACTIVE_FILE_KEY = "excalidraw-active-file-id-sync";
 
@@ -27,6 +29,8 @@ export type ExcalidrawFileMeta = {
   name: string;
   createdAt: number;
   updatedAt: number;
+  /** Number of A4 pages. Missing on files saved before pages existed. */
+  pageCount?: number;
 };
 
 export type ExcalidrawFileContent = {
@@ -114,7 +118,8 @@ const createContent = ({
   files?: BinaryFiles;
   name: string;
 }): ExcalidrawFileContent => {
-  const nextElements = getNonDeletedElements(elements);
+  // Every file with content is made of A4 pages. Empty files stay empty.
+  const nextElements = ensurePageFrames(getNonDeletedElements(elements));
   return {
     elements: nextElements,
     appState: clearAppStateForLocalStorage({
@@ -125,6 +130,9 @@ const createContent = ({
     files: filterUsedFiles(nextElements, files || {}),
   };
 };
+
+const countPages = (elements: readonly ExcalidrawElement[]) =>
+  Math.max(1, getPageFrames(elements).length);
 
 const makeUniqueName = (
   rawName: string,
@@ -178,18 +186,16 @@ const writeNewFile = async ({
 }): Promise<ExcalidrawFileMeta> => {
   const id = nanoid();
   const now = Date.now();
+  const content = createContent({ elements, appState, files, name });
   const meta: ExcalidrawFileMeta = {
     id,
     name,
     createdAt: now,
     updatedAt: now,
+    pageCount: countPages(content.elements),
   };
 
-  await set(
-    id,
-    createContent({ elements, appState, files, name }),
-    contentStore,
-  );
+  await set(id, content, contentStore);
   await set(id, meta, metaStore);
 
   return meta;
@@ -294,22 +300,20 @@ export const saveFileScene = async (
 
   const name = scene.appState?.name?.trim() || existingMeta.name;
   const now = Date.now();
+  const content = createContent({
+    elements: scene.elements,
+    appState: scene.appState,
+    files: scene.files,
+    name,
+  });
   const meta: ExcalidrawFileMeta = {
     ...existingMeta,
     name,
     updatedAt: now,
+    pageCount: countPages(content.elements),
   };
 
-  await set(
-    id,
-    createContent({
-      elements: scene.elements,
-      appState: scene.appState,
-      files: scene.files,
-      name,
-    }),
-    contentStore,
-  );
+  await set(id, content, contentStore);
   await set(id, meta, metaStore);
 
   return meta;
@@ -369,23 +373,21 @@ export const duplicateFile = async (
   const name = makeUniqueName(`${meta.name} copy`, metas);
   const newId = nanoid();
   const now = Date.now();
+  const nextContent = createContent({
+    elements: content?.elements ?? [],
+    appState: { ...(content?.appState ?? {}), name },
+    files: content?.files ?? {},
+    name,
+  });
   const nextMeta: ExcalidrawFileMeta = {
     id: newId,
     name,
     createdAt: now,
     updatedAt: now,
+    pageCount: countPages(nextContent.elements),
   };
 
-  await set(
-    newId,
-    createContent({
-      elements: content?.elements ?? [],
-      appState: { ...(content?.appState ?? {}), name },
-      files: content?.files ?? {},
-      name,
-    }),
-    contentStore,
-  );
+  await set(newId, nextContent, contentStore);
   await set(newId, nextMeta, metaStore);
 
   return nextMeta;
